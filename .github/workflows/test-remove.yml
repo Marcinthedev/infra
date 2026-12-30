@@ -1,0 +1,21 @@
+# Usuwa stack testowy razem z jego danymi.
+name: test-remove
+run-name: usuń test ${{ inputs.name }}
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Nazwa testu, bez "test-" na początku
+        required: true
+permissions:
+  contents: write
+jobs:
+  remove:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          NAME: ${{ inputs.name }}
+        run: |
+          scripts/commit.sh "test($NAME): usunięty" test-remove "$NAME"

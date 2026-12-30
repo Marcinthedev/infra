@@ -1,0 +1,11 @@
+# Przykładowa apka: pokazuje, że cały obieg działa. Można usunąć ten folder.
+services:
+  app:
+    image: traefik/whoami:${VERSION:?}
+    restart: unless-stopped
+    # Bez roota i bez uprawnień do serwera. Pilnuje tego też scripts/infra.py check.
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${PORT:?}:80"

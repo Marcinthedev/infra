@@ -1,0 +1,24 @@
+# Skopiuj do .github/workflows/release.yml w repo apki.
+#   push na main  -> obraz :stage
+#   tag v*        -> prod: ten sam obraz, a jego wersja trafia do infra
+#   ręcznie z sha -> powrót prod do wskazanego commita
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Pełny identyfikator commita, do którego ma wrócić prod
+        required: true
+permissions:
+  contents: read
+  packages: write
+jobs:
+  release:
+    uses: Marcinthedev/infra/.github/workflows/app-release.yml@main
+    with:
+      sha: ${{ inputs.sha || '' }}
+    secrets:
+      INFRA_TOKEN: ${{ secrets.INFRA_TOKEN }}

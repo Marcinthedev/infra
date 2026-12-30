@@ -1,0 +1,22 @@
+# Czyta to doco-cd na serwerze. Każdy folder w apps/ i tests/ to jeden stack o nazwie folderu.
+# Apki na stałe: usunięcie folderu usuwa stack, ale dane (wolumeny) zostają.
+name: apps
+working_dir: apps
+env_files: [.env, secrets.env]
+force_image_pull: true   # dzięki temu stage dostaje nowy obraz spod tego samego tagu
+auto_discovery:
+  enabled: true
+  depth: 1
+  delete: true
+  remove_volumes: false
+---
+# Testy: usunięcie folderu usuwa stack razem z danymi.
+name: tests
+working_dir: tests
+env_files: [.env, secrets.env]
+force_image_pull: true
+auto_discovery:
+  enabled: true
+  depth: 1
+  delete: true
+  remove_volumes: true

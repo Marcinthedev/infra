@@ -1,6 +1,6 @@
 # Współdzielony release dla apek. Wywoływany z repo apki (app-template/.github/workflows/release.yml).
 #   push na main  -> build :sha-<commit> i :stage
-#   tag v*        -> ten sam obraz dostaje :prod i :vX.Y.Z (po zatwierdzeniu w Environment "production")
+#   tag v*        -> ten sam obraz dostaje :prod i :vX.Y.Z, a infra zapisuje tę wersję w apps/<repo>/.env
 #   ręcznie z sha -> rollback prod na wskazany commit
 name: app-release
 on:
@@ -9,6 +9,10 @@ on:
       sha:
         type: string
         default: ""
+    secrets:
+      INFRA_TOKEN:
+        description: Token z prawem Actions (write) tylko do repo infra. Bez niego wersję ustawia się ręcznie.
+        required: false
 
 jobs:
   stage:
@@ -61,3 +65,17 @@ jobs:
           tags="-t $IMAGE:prod"
           [ -n "$VERSION" ] && tags="$tags -t $IMAGE:$VERSION"
           docker buildx imagetools create $tags "$IMAGE:sha-$SHA"
+          # Powrót do commita też dostaje niezmienny tag, żeby infra zapisała dokładną wersję.
+          echo "RELEASE=${VERSION:-sha-$SHA}" >> "$GITHUB_ENV"
+      - name: Zapisz wersję w infra
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_TOKEN }}
+        run: |
+          app=${GITHUB_REPOSITORY#*/}; app=${app,,}
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Brak INFRA_TOKEN. Uruchom w infra workflow set-version: $app $RELEASE"
+            exit 0
+          fi
+          gh workflow run set-version.yml -R "$GITHUB_REPOSITORY_OWNER/infra" --ref main \
+            -f app="$app" -f version="$RELEASE" \
+            -f source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

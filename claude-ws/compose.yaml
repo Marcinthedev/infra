@@ -2,7 +2,7 @@
 # Compose path: claude-ws/compose.yaml
 services:
   claude:
-    image: ghcr.io/${GH_OWNER}/claude-ws:latest
+    image: ghcr.io/${GH_OWNER:-marcinthedev}/claude-ws:latest
     container_name: claude-ws
     hostname: claude-ws
     restart: unless-stopped
