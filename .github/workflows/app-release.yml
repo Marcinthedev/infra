@@ -1,6 +1,6 @@
 # Współdzielony release dla apek. Wywoływany z repo apki (app-template/.github/workflows/release.yml).
 #   push na main  -> build :sha-<commit> i :stage
-#   tag v*        -> ten sam obraz dostaje :prod i :vX.Y.Z (po zatwierdzeniu w Environment "production")
+#   tag v*        -> ten sam obraz dostaje :prod i :vX.Y.Z, a infra zapisuje tę wersję w apps/<repo>/.env
 #   ręcznie z sha -> rollback prod na wskazany commit
 name: app-release
 on:
@@ -9,15 +9,18 @@ on:
       sha:
         type: string
         default: ""
-
-env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}
+    secrets:
+      INFRA_TOKEN:
+        description: Token z prawem Actions (write) tylko do repo infra. Bez niego wersję ustawia się ręcznie.
+        required: false
 
 jobs:
   stage:
     if: github.ref == 'refs/heads/main' && inputs.sha == ''
     runs-on: ubuntu-latest
     steps:
+      - name: Nazwa obrazu (GHCR przyjmuje tylko małe litery)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
         with:
@@ -37,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - name: Nazwa obrazu (GHCR przyjmuje tylko małe litery)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -48,6 +53,29 @@ jobs:
           SHA: ${{ inputs.sha != '' && inputs.sha || github.sha }}
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
+          # Tag postawiony zaraz po merge'u może wyprzedzić build obrazu, więc chwilę czekamy.
+          for _ in $(seq 40); do
+            docker buildx imagetools inspect "$IMAGE:sha-$SHA" > /dev/null 2>&1 && found=1 && break
+            sleep 30
+          done
+          if [ -z "${found:-}" ]; then
+            echo "::error::Brak obrazu $IMAGE:sha-$SHA. Czy ten commit jest na main i czy build na stage się udał?"
+            exit 1
+          fi
           tags="-t $IMAGE:prod"
           [ -n "$VERSION" ] && tags="$tags -t $IMAGE:$VERSION"
           docker buildx imagetools create $tags "$IMAGE:sha-$SHA"
+          # Powrót do commita też dostaje niezmienny tag, żeby infra zapisała dokładną wersję.
+          echo "RELEASE=${VERSION:-sha-$SHA}" >> "$GITHUB_ENV"
+      - name: Zapisz wersję w infra
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_TOKEN }}
+        run: |
+          app=${GITHUB_REPOSITORY#*/}; app=${app,,}
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Brak INFRA_TOKEN. Uruchom w infra workflow set-version: $app $RELEASE"
+            exit 0
+          fi
+          gh workflow run set-version.yml -R "$GITHUB_REPOSITORY_OWNER/infra" --ref main \
+            -f app="$app" -f version="$RELEASE" \
+            -f source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

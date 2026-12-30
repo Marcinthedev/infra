@@ -1,0 +1,30 @@
+# Uruchamia tymczasowy stack z gotowego obrazu. Ta sama nazwa drugi raz podmienia wersję.
+name: test-start
+run-name: test ${{ inputs.name }} (${{ inputs.app }})
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Nazwa testu, np. nowy-ekran
+        required: true
+      app:
+        description: Repo apki, np. study-shelf
+        required: true
+      version:
+        description: Tag obrazu, np. stage albo v1.2.0
+        required: true
+permissions:
+  contents: write
+jobs:
+  start:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          NAME: ${{ inputs.name }}
+          APP: ${{ inputs.app }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          scripts/commit.sh "test($NAME): $APP $VERSION" test-start "$NAME" "$APP" "$VERSION" | tee out
+          tail -1 out >> "$GITHUB_STEP_SUMMARY"

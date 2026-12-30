@@ -1,0 +1,30 @@
+# Ustawia wersję apki na prod. Woła to release apki po tagu v*, a ręcznie służy też do powrotu do starszej wersji.
+name: set-version
+run-name: ${{ inputs.app }} ${{ inputs.version }}
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Folder w apps/
+        required: true
+      version:
+        description: Wersja, np. v1.2.0
+        required: true
+      source:
+        description: Link do przebiegu, który to zlecił (zostaw puste)
+        default: ""
+permissions:
+  contents: write
+jobs:
+  set:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          APP: ${{ inputs.app }}
+          VERSION: ${{ inputs.version }}
+          SOURCE: ${{ inputs.source }}
+          BY: ${{ github.actor }}
+        run: |
+          scripts/commit.sh "deploy($APP): $VERSION, zlecił $BY" set-version "$APP" "$VERSION" --by "$BY" --source "$SOURCE"

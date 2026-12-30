@@ -1,0 +1,41 @@
+# Stack "doco-cd" w Portainerze: Stacks -> Add stack -> Repository, Compose path: server/compose.yaml
+# To jedyny stack dodawany ręcznie. Sam pyta GitHuba co minutę, więc nie otwiera żadnego portu.
+# Zmienne stacka:
+#   GIT_TOKEN      fine-grained token: tylko repo infra, Contents: Read-only
+#   GHCR_TOKEN     classic token: tylko read:packages (prywatne obrazy)
+#   SOPS_AGE_KEY   klucz prywatny age do secrets.env; można dodać później
+# Nie włączaj tu GitOps updates: nową wersję doco-cd wdrażaj świadomie.
+services:
+  doco-cd:
+    image: ghcr.io/kimdre/doco-cd:0.125.1@sha256:38198abbda1b55da7a7f37a7924b2ccdcc0583bd24466b7c2103ef6cd2ffc828
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Warsaw
+      GIT_ACCESS_TOKEN: ${GIT_TOKEN:?}
+      GIT_AUTH_DOMAINS: "- domains: [github.com]"
+      SOPS_AGE_KEY: ${SOPS_AGE_KEY:-}
+      POLL_CONFIG: |
+        - url: https://github.com/Marcinthedev/infra.git
+          reference: main
+          interval: 60
+    configs:
+      - source: registry
+        target: /root/.docker/config.json
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - data:/data
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      start_period: 15s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+configs:
+  registry:
+    content: |
+      {"auths": {"ghcr.io": {"username": "marcinthedev", "password": "${GHCR_TOKEN:?}"}}}
+
+volumes:
+  data:

@@ -1,0 +1,34 @@
+# Współdzielony test gałęzi. Wywoływany z repo apki (templates/workflows/test.yml).
+# Buduje obraz :test-<commit> i prosi infra o uruchomienie go jako test o nazwie <repo>-<gałąź>.
+name: app-test
+on:
+  workflow_call:
+    secrets:
+      INFRA_TOKEN:
+        required: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nazwa obrazu (GHCR przyjmuje tylko małe litery)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE }}:test-${{ github.sha }}
+      - name: Uruchom test na serwerze
+        env:
+          GH_TOKEN: ${{ secrets.INFRA_TOKEN }}
+        run: |
+          app=${GITHUB_REPOSITORY#*/}; app=${app,,}
+          name=$(printf '%s' "$app-${GITHUB_REF_NAME,,}" | tr -c 'a-z0-9' '-' | cut -c1-40)
+          gh workflow run test-start.yml -R "$GITHUB_REPOSITORY_OWNER/infra" --ref main \
+            -f name="$name" -f app="$app" -f version="test-$GITHUB_SHA"
+          echo "Test \`$name\`. Port pokaże workflow test-start w infra." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,13 @@
+# Skopiuj do .github/workflows/test.yml w repo apki.
+# Actions -> test -> Run workflow, wybierz gałąź: buduje jej obraz i uruchamia go na serwerze.
+name: test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  test:
+    uses: Marcinthedev/infra/.github/workflows/app-test.yml@main
+    secrets:
+      INFRA_TOKEN: ${{ secrets.INFRA_TOKEN }}

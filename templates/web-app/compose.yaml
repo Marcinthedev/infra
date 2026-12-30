@@ -1,0 +1,14 @@
+# Apka webowa nasłuchująca na porcie 3000. Wersja i port są w .env, sekrety w zaszyfrowanym secrets.env.
+services:
+  app:
+    image: ghcr.io/marcinthedev/${APP:?}:${VERSION:?}
+    restart: unless-stopped
+    # Bez roota i bez uprawnień do serwera. Pilnuje tego też scripts/infra.py check.
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-}
+    ports:
+      - "${PORT:?}:3000"
