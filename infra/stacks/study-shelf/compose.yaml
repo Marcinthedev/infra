@@ -1,0 +1,42 @@
+# Study shelf z własną bazą. Osobny stack dla stage i dla prod, każdy ma swoją bazę.
+# W Portainerze: Stacks -> Add stack -> Repository (repo infra),
+# Compose path: infra/stacks/study-shelf/compose.yaml, nazwa stacka "study-shelf-stage" lub "study-shelf-prod".
+# Zmienne stacka:
+#   IMAGE_TAG=stage|prod   APP_PORT=8081 (stage) / 8080 (prod)
+#   DB_PASSWORD=...        tylko litery i cyfry, inne na stage i na prod; nie zmieniaj po pierwszym starcie
+#   ANTHROPIC_API_KEY=...  bez niego działają tylko tematy startowe
+#   TRUST_PROXY=true       tylko za reverse proxy, które ustawia X-Forwarded-For
+# GitOps updates: Polling 5m, Re-pull image ON, Force redeployment ON.
+# Obraz jest prywatny: dodaj w Portainerze rejestr ghcr.io z tokenem GitHuba (classic, tylko read:packages).
+services:
+  app:
+    image: ghcr.io/marcinthedev/study-shelf:${IMAGE_TAG:?}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://study:${DB_PASSWORD:?}@db:5432/study
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-}
+      LESSONS_PER_MONTH: ${LESSONS_PER_MONTH:-}
+      EXPLAINS_PER_MONTH: ${EXPLAINS_PER_MONTH:-}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "${APP_PORT:?}:3000"
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: study
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: study
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U study"]
+      interval: 10s
+      retries: 10
+volumes:
+  data:
