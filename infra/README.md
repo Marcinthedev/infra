@@ -9,7 +9,8 @@ infra/
 │   ├── start.sh
 │   └── compose.yaml               stack "claude-ws" w Portainerze
 ├── stacks/
-│   └── web-app/compose.yaml       wspólny stack apek (stage i prod, różnią się zmiennymi)
+│   ├── web-app/compose.yaml       wspólny stack apek (stage i prod, różnią się zmiennymi)
+│   └── study-shelf/compose.yaml   Study shelf z własną bazą PostgreSQL
 └── .github/workflows/
     ├── claude-ws-image.yml        buduje obraz stacji do GHCR
     ├── app-ci.yml                 wspólne CI apek (wywoływane z repo apki)
